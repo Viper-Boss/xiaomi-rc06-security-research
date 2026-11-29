@@ -28,6 +28,7 @@ docs/
   01-firmware-reverse-engineering.md   固件封装结构、自启服务、上报组件分析
   02-vulnerability-analysis.md         组件版本清点、CVE 匹配、root 路径评估
   03-post-root-audit.md                取得 root 后的进程/外联/端口审计与加固建议
+  04-telemetry-and-monitoring-analysis.md  固件监控/上报/记网址组件静态分析（内核 URL 抓包、统计点、DPI）
 tools/
   connect8_standalone.py               SimpleDocker cgroup 逃逸开 SSH（独立精简版）
   xmir_ssh_restore.sh                  SSH 开机持久化脚本（幂等）
