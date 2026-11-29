@@ -1,6 +1,6 @@
 # Xiaomi BE7000 (RC06) 固件安全分析与 SSH 开启工具
 
-对小米路由器 7000（BE7000，代号 RC06）官方固件的一次完整安全审计：从固件解包、组件漏洞清点，到在**自有设备**上通过 SimpleDocker 容器逃逸取得 root，并做进程/外联审计。
+对小米路由器 7000（BE7000，代号 RC06）官方固件的一次完整安全审计：从固件解包、组件漏洞清点，到在**自有设备**上通过 SimpleDocker 容器逃逸取得 root，并做进程/外联审计；另附对固件中监控 / 上报 / 记网址组件的纯静态分析。
 
 > 本仓库只面向**你自己拥有或已获明确书面授权**的设备。请遵守所在地法律（中国大陆参见《网络安全法》《刑法》第 285/286 条）。未经授权对他人设备使用属于违法行为，作者不承担任何责任。
 
@@ -35,11 +35,24 @@ tools/
 requirements.txt                      Python 依赖
 ```
 
-三份文档是**分析记录**，两份脚本是**可运行的利用/持久化工具**。文档里的结论区分「已实测」与「推断」，请按标注理解。
+四份文档是**分析记录**，两份脚本是**可运行的利用/持久化工具**。文档里的结论区分「已实测」与「推断」，请按标注理解。
 
 ---
 
-## 3. 使用条件（必读）
+## 3. 固件监控 / 上报组件（第二轮全盘扫描新增）
+
+对固件 1.1.38 的根文件系统做了全盘静态扫描，完整分析见 `docs/04-telemetry-and-monitoring-analysis.md`。要点：
+
+- **统计点上传统（默认启用）**：`sp_check.sh` 每 5 分钟检查，采集项经 gzip + RSA/AES 加密后 POST 到 `api.miwifi.com`，带设备 ID；日志通道含 `privacy.log` / `web.log` / `pri_rom.log`。
+- **内核级 URL 抓取（能力实锤，默认关）**：`miwifi-xthostlog.ko` 内有 `{"mac": "%pM", "dstmac": "%pM", "url": "%s"}` 格式串，内核在网络层把 MAC + URL 直接打成 JSON，antiy 包明确依赖它；`milog` 的 `sec_risk_web` 检查项含 `url` 字段，但 `milog.global.enable=0`。
+- **域名识别 / DPI**：`miwifi-dname-ident` + `libdpi_miwifi.so`（封装 nDPI 4.8），用 netfilter mark `0x20` 把流量导到用户态识别域名，`version=0` 默认关。
+- **默认开关**：`milog.enable=0`、`antiy_url_policy.enable=0`、`haohan_dpi.version=0`、`miwifi_dname_ident.version=0` 全部为关；能否被云端策略或米家 App 远程打开，静态固件无法确认。
+
+结论分层：**记网址的能力（含内核层）确实编进固件，是实锤**；但"默认逐个上传访问网址"本次静态分析**未能坐实**。该分析全程只做本地固件解包，未连接或操作任何路由器。
+
+---
+
+## 4. 使用条件（必读）
 
 利用脚本要成功，需同时满足：
 
@@ -55,7 +68,7 @@ requirements.txt                      Python 依赖
 
 ---
 
-## 4. 快速开始
+## 5. 快速开始
 
 ```bash
 # 安装依赖
@@ -80,7 +93,7 @@ ssh -o StrictHostKeyChecking=no \
 
 ---
 
-## 5. SSH 持久化（可选）
+## 6. SSH 持久化（可选）
 
 默认开出来的 SSH **重启后失效**。持久化脚本 `tools/xmir_ssh_restore.sh` 采用实测有效的方案：放在持久分区 `/data`，由持久 crontab 每分钟幂等执行，负责恢复 host key、补丁 dropbear 启动脚本、校验密码并拉起服务。
 
@@ -88,12 +101,12 @@ ssh -o StrictHostKeyChecking=no \
 
 ---
 
-## 6. 法律与伦理
+## 7. 法律与伦理
 
 - 仅用于**自有或明确授权**的设备；请勿用于未授权的第三方网络。
 - 本工具不窃取数据、不植入后门，仅在目标设备上开启 SSH 供所有者运维；但**开启 root SSH 本身会扩大攻击面**，使用者需自行权衡并做好密码/访问控制。
 - 固件与组件版权归小米及各上游项目所有；本仓库为安全研究用途，不含任何固件二进制。
 
-## 7. 致谢
+## 8. 致谢
 
 利用链基于 [h8suga/xmir-patcher](https://github.com/h8suga/xmir-patcher) 的 `feat/simpledocker-cgroup-escape` 分支（connect8），本仓库将其拆成独立、可审计的最小脚本。相关漏洞的历史讨论见恩山无线论坛。
